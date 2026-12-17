@@ -16,7 +16,7 @@ def normalize_route(r, store):
     return dict(prefix=r['DestinationPrefix'], index=int(r['InterfaceIndex']),
                 alias=r.get('InterfaceAlias', ''), gateway=r['NextHop'],
                 metric=int(r['RouteMetric']), ifmetric=int(r.get('InterfaceMetric') or 0), store=store,
-                protocol=int(r.get('Protocol') or 3))
+                protocol=int(r.get('Protocol') or 0))  # Unknown protocols must never be adopted.
 
 
 def selection_script(addresses):

@@ -9,12 +9,13 @@ import time
 from PySide6.QtCore import Qt,QThread,QTimer,Signal,Slot
 from PySide6.QtGui import QAction,QIcon,QKeySequence
 from PySide6.QtWidgets import (QApplication,QMainWindow,QSystemTrayIcon,QMenu,QMessageBox,
-    QVBoxLayout,QHBoxLayout,QCheckBox,QFileDialog,QListWidgetItem)
+    QVBoxLayout,QHBoxLayout,QFileDialog,QListWidgetItem)
 from shiboken6 import isValid
 from .common import DATA,DEFAULTS,VERSION,read_json,save_json,setup_log,timestamp
 from .network import check,test_proxy
 from .standalone import brook_pid
-from .routes import plan_routes,preview_text,restore_plan,execute
+from .routes import preview_text, restore_plan, execute
+from .route_preview import RoutePreview
 from .elevation import elevated_job
 from .notifications import NotificationManager,fault_snapshot
 from .close_prompt import ClosePrompt,CLOSE_CHOICES
@@ -280,26 +281,7 @@ class Application(QMainWindow):
         self.task('准备路由变更预览',lambda stop,progress:check(cfg,stop,progress),ready,operation=True,cancellable=True)
 
     def route_dialog(self,report,cfg):
-        win=dialog(self,'路由变更预览',1000,700);layout=QVBoxLayout(win);layout.setContentsMargins(24,20,24,20);layout.setSpacing(12)
-        layout.addWidget(label('确认路由变更',24,bold=True));layout.addWidget(label('核对目标、网卡、旧/新下一跳及持久化，再决定是否执行。',13,MUTED))
-        adopt=QCheckBox('接管本次目标已有的主机静态路由，允许更新旧网关和重复记录')
-        cleanup=QCheckBox('清理已失效的旧节点路由，仅限本工具管理范围')
-        layout.addWidget(adopt);layout.addWidget(cleanup);text=text_box();layout.addWidget(text,1)
-        footer=QHBoxLayout();footer.addStretch();footer.addWidget(button('取消',win.reject))
-        current=[None]
-        def apply():
-            if self.busy or self.closing or current[0] is None:return
-            plan=current[0];win.accept();self.apply_plan(plan)
-        apply_button=button('确认并应用',apply,True);footer.addWidget(apply_button);layout.addLayout(footer)
-        def render():
-            try:
-                plan=plan_routes(report,cfg,read_json(self.data/'managed.json',[]) or [],adopt.isChecked(),cleanup.isChecked())
-                current[0]=plan;text.setPlainText(preview_text(plan));apply_button.setEnabled(True)
-                apply_button.setText('确认并应用（管理员）' if plan['creates'] or plan['deletes'] else '核验 / 保存接管选择')
-            except Exception as error:current[0]=None;text.setPlainText('无法准备变更\n\n'+str(error));apply_button.setEnabled(False)
-        adopt.toggled.connect(render);cleanup.toggled.connect(render);render()
-        win.preview=text;win.adopt=adopt;win.cleanup=cleanup;win.apply_button=apply_button
-        return self.track_dialog(win)
+        return self.track_dialog(RoutePreview(self, report, cfg))
 
     def apply_plan(self,plan):
         if self.busy or self.closing:return

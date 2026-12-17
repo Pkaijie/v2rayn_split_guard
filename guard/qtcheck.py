@@ -57,7 +57,26 @@ def smoke(*,real_tray=False,preview=False):
             window.reset_settings();passed.append('异步配置检测只修改草稿、可放弃')
             dialog=window.route_dialog(report,dict(window.config));app.processEvents()
             assert dialog.isVisible() and '203.0.113.10' in dialog.preview.toPlainText()
-            dialog.reject();app.processEvents();passed.append('路由预览创建和取消，不提权、不写路由')
+            assert dialog.adopt.isChecked() and not dialog.cleanup.isChecked()
+            assert dialog.choice_button.isHidden() and '下一步' not in dialog.apply_button.text()
+            dialog.adopt.click();assert not dialog.plan['adopt']
+            dialog.reject();app.processEvents();passed.append('接管默认勾选，无重建候选时跳过弹窗')
+            active_only=dict(report,net=dict(routes=[report['net']['routes'][0]]))
+            dialog=window.route_dialog(active_only,dict(window.config));app.processEvents()
+            dialog.apply_button.click();app.processEvents()
+            prompt=dialog.choice_dialog
+            assert prompt.isVisible() and prompt.isModal() and prompt.cancel_button.isDefault()
+            corner=prompt.allow_button.mapTo(prompt,prompt.allow_button.rect().bottomRight())
+            assert corner.x()<prompt.width() and corner.y()<prompt.height()
+            prompt.cancel_button.click();app.processEvents()
+            assert dialog.isVisible() and dialog.rebuild_choice is None and dialog.choice_dialog is None
+            dialog.apply_button.click();dialog.choice_dialog.allow_button.click();app.processEvents()
+            assert dialog.plan['allow_rebuild'] and '允许冲突时重建' in dialog.preview.toPlainText()
+            assert dialog.apply_button.mapTo(dialog,dialog.apply_button.rect().bottomRight()).y()<dialog.height()
+            dialog.choice_button.click();dialog.choice_dialog.keep_button.click();app.processEvents()
+            assert not dialog.plan['allow_rebuild'] and dialog.plan['adopt']
+            dialog.cleanup.click();assert dialog.rebuild_choice is None
+            dialog.reject();app.processEvents();passed.append('冲突重建弹窗允许、拒绝、取消和清除授权，不提权不写路由')
             from .common import check_cancelled
             def cancellable_check(config,stop,progress):
                 progress('解析节点 A / AAAA 地址');stop.wait(.15);check_cancelled(stop);return report

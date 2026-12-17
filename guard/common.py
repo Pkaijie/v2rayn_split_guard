@@ -11,7 +11,7 @@ import subprocess
 import threading
 import time
 
-VERSION = '3.2.0'
+VERSION = '3.2.1'
 DEFAULT_PROXY_PORT = 10808
 DATA = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'V2rayNSplitGuard'
 DEFAULTS = dict(runtime='', gui='',
@@ -84,7 +84,9 @@ def run(args, timeout=25, stop=None):
         except UnicodeDecodeError:
             return b.decode('mbcs', errors='replace')
     if p.returncode:
-        raise RuntimeError((decode(err) or decode(out) or f'退出码 {p.returncode}')[:1500].strip())
+        error = RuntimeError((decode(err) or decode(out) or f'退出码 {p.returncode}')[:1500].strip())
+        error.returncode = p.returncode
+        raise error
     return decode(out).strip()
 
 

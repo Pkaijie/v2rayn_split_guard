@@ -1,4 +1,4 @@
-# v2rayN 分流助手 3.2.0 / v2rayN Split Guard 3.2.0
+# v2rayN 分流助手 3.2.1 / v2rayN Split Guard 3.2.1
 
 [中文](#chinese) | [English](#english)
 
@@ -16,7 +16,9 @@
 
 目标系统为 Windows 10/11 64 位。诊断使用系统自带 Windows PowerShell / NetTCPIP、netsh 和 curl.exe。代理客户端、节点和订阅由使用者自行准备。系统组件缺失或受策略限制时，相应检查可能不可用。
 
-分发包为 `release/V2rayNSplitGuard-3.2.0-windows-x64.zip`，包含 EXE、说明、验证记录、第三方许可及 Qt/PySide6 对应源代码。分享时请保留完整分发资料。
+分发包为 `release/V2rayNSplitGuard-3.2.1-windows-x64.zip`，包含 EXE、说明、验证记录、第三方许可及 Qt/PySide6 对应源代码。分享时请保留完整分发资料。
+
+3.2.1 修复已有活动路由时补写持久记录可能报“对象已存在”的问题。遇到重复对象会重新核验两个存储。预览默认勾选接管，冲突重建改为后续弹窗单独授权。
 
 3.2.0 新增 **Hysteria 2、NaiveProxy、TUIC、Juicity、Brook、OverTLS、ShadowQUIC** 独立客户端适配。继续读取 Xray、sing-box 和 Clash / Mihomo 的运行配置，同时验证 V2Fly V5 常见 JSON 出站和 SOCKS 入站。
 
@@ -62,7 +64,11 @@ Clash / Mihomo 有代理组、多个候选或链式配置时，请先在代理�
 
 只维护选中节点的 /32、/128 路由，不修改默认路由、接口 metric、DNS、MAC、网卡驱动、防火墙、TUN、节点或订阅，不重启 v2rayN，不编辑其生成的运行配置，不安装开机启动任务。
 
-已有未接管静态路由默认保留。要更新旧网关或重复记录，需在预览中明确勾选接管；旧节点清理也仅限本工具管理范围。持久化采用 `netsh interface ipv4/ipv6 add route … store=persistent`，分别读取并核验 ActiveStore 和 PersistentStore。
+“接管本次目标已有的主机静态路由，允许更新旧网关和重复记录”默认勾选。取消勾选可保留未接管的路由。活动记录和持久记录分别管理。清理旧节点默认关闭，仅限本工具管理的路由。
+
+如果本次补写持久记录可能与已管理或本次接管的活动路由冲突，点击“下一步 · 选择冲突处理方式”，在弹窗中选择“允许冲突时重建”或“不允许重建”。取消、关闭弹窗或按 Esc 会返回原预览。选择后可重新选择，核对最终清单并确认才会执行。没有符合条件的记录时跳过弹窗。
+
+已有活动路由时，先用 `netsh interface ipv4/ipv6 add route … store=persistent` 补写持久记录。若提示对象已存在，重新读取 ActiveStore 和 PersistentStore。两者均符合预览时跳过重建。若仍缺持久记录，默认保留原活动路由。仅在弹窗中授权并确认清单后，才能重建冲突的活动记录。若需替换 metric 且拒绝授权，将暂停应用。更改接管或清理范围后须重新授权。**重建期间连接可能短暂中断，节点可能改走系统默认路由。** 修改后再次核对两个存储和系统对各节点地址的选路。
 
 修改前备份相关目标两个存储与管理清单。预览过期、节点/DNS/WLAN 变化或路由并发变更时拒绝执行；失败尽可能恢复，显示具体结果。存在 IPv6 时完整检查和维护，不只修复 IPv4 后显示全部成功。不能把 0.0.0.0 当作热点下一跳。
 
@@ -124,7 +130,9 @@ The target platform is Windows 10/11 x64. Diagnostics use the system's Windows P
 
 This Git repository contains source code. The `dist/`, `release/`, and `artifacts/` directories below refer to local build outputs and are not included in Git.
 
-The distribution archive is `release/V2rayNSplitGuard-3.2.0-windows-x64.zip`. It contains the EXE, instructions, validation record, third-party notices, and corresponding Qt/PySide6 sources. Keep the `sources/` and `licenses/` materials when redistributing the package.
+The distribution archive is `release/V2rayNSplitGuard-3.2.1-windows-x64.zip`. It contains the EXE, instructions, validation record, third-party notices, and corresponding Qt/PySide6 sources. Keep the `sources/` and `licenses/` materials when redistributing the package.
+
+Version 3.2.1 handles duplicate-object errors when an active route already exists. It rechecks both stores before deciding whether a rebuild is needed. Adoption is preselected in the preview. A separate dialog asks for one-time permission to rebuild conflicting active routes.
 
 Version 3.2.0 adds support for standalone **Hysteria 2, NaiveProxy, TUIC, Juicity, Brook, OverTLS, and ShadowQUIC** clients. It retains Xray, sing-box, and Clash / Mihomo support and covers common V2Fly V5 JSON outbounds and SOCKS inbounds.
 
@@ -170,7 +178,11 @@ The window close button asks whether to exit or minimize by default. Confirming 
 
 Only selected-node `/32` and `/128` host routes are maintained. The application does not change default routes, interface metrics, DNS, MAC settings, drivers, firewall rules, TUN settings, nodes, or subscriptions. It does not restart v2rayN, edit its generated runtime configuration, or install a startup task.
 
-Existing unmanaged static routes are preserved by default. Updating old gateways or duplicate records requires explicitly adopting them in the preview. Old-node cleanup is limited to the tool's management scope. Persistence uses `netsh interface ipv4/ipv6 add route … store=persistent`, followed by separate reads of ActiveStore and PersistentStore.
+The preview preselects adoption of existing static host routes for the current targets. Clear the checkbox to leave unmanaged routes in place. Ownership is tracked separately for each store. Cleanup of previously managed nodes is off by default.
+
+If a persistent add may conflict with a managed or newly adopted active route, select Next and choose whether to allow a rebuild. Cancel, close, or press Esc to return to the unchanged preview. You can change the decision before confirming the final plan. If a metric replacement requires permission and you decline, the tool pauses the operation. The dialog is skipped when no route qualifies.
+
+With an active route present, the tool first attempts a persistent add using netsh. On a duplicate error it reads ActiveStore and PersistentStore again. If both match the preview, no rebuild is needed. If persistence is still missing, the active entry is kept unless you explicitly enable the one-time rebuild option for managed or adopted entries. Changing the adoption or cleanup scope clears that permission. **Rebuilding may briefly interrupt connectivity or send node traffic over the default route.** After applying changes the tool checks both stores and the route selected by Windows for each address.
 
 Before changes, the tool backs up the affected targets in both stores and the management ledger. It rejects expired previews, node/DNS/WLAN changes, and concurrent route changes. Failures trigger recovery where possible and report specific results. IPv6 addresses are checked and maintained as well; fixing IPv4 alone does not establish complete success. `0.0.0.0` must not replace the hotspot's real next hop.
 

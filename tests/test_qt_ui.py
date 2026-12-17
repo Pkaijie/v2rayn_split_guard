@@ -4,7 +4,7 @@ import threading
 import time
 from unittest.mock import patch,Mock
 from PySide6.QtCore import Qt,QThread,QCoreApplication,QEvent
-from PySide6.QtWidgets import QDialog,QPushButton,QApplication
+from PySide6.QtWidgets import QDialog,QPushButton,QApplication,QCheckBox,QPlainTextEdit
 from PySide6.QtTest import QTest
 from guard.common import VERSION
 from guard.close_prompt import CLOSE_CHOICES
@@ -175,11 +175,147 @@ class QtWindowTests(QtCase):
             self.assertIn('203.0.113.10',win.preview.toPlainText());apply.assert_not_called()
             win.reject();apply.assert_not_called()
 
-    def test_route_preview_requires_explicit_takeover(self):
+    def test_preview_restores_adopt_checkbox_without_a_rebuild_checkbox(self):
         self.report['net']['routes'][0]['gateway']='10.0.0.9'
+        with patch.object(self.app,'apply_plan') as apply:
+            win=self.app.route_dialog(self.report,dict(self.app.config))
+            boxes=win.findChildren(QCheckBox)
+            self.assertEqual(len(boxes),2)
+            self.assertIn('接管本次目标已有的主机静态路由',win.adopt.text())
+            self.assertTrue(win.adopt.isChecked())
+            self.assertFalse(win.cleanup.isChecked())
+            self.assertTrue(win.plan['deletes'])
+            self.assertIn('接管现有路由：是',win.preview.toPlainText())
+            win.adopt.click()
+            self.assertFalse(win.plan['deletes'])
+            self.assertIn('接管现有路由：否',win.preview.toPlainText())
+            self.assertNotIn('下一步',win.apply_button.text())
+            self.assertFalse((self.data/'managed.json').exists())
+            apply.assert_not_called()
+            win.apply_button.click()
+            apply.assert_called_once()
+            self.assertFalse(apply.call_args.args[0]['adopt'])
+            self.assertFalse(apply.call_args.args[0]['allow_rebuild'])
+
+    def test_rebuild_choice_requires_final_confirmation(self):
+        self.report['net']['routes'].pop(1)
+        with patch.object(self.app,'apply_plan') as apply:
+            win=self.app.route_dialog(self.report,dict(self.app.config))
+            self.assertTrue(win.adopt.isChecked())
+            self.assertFalse(win.plan['allow_rebuild'])
+            self.assertIsNone(win.rebuild_choice)
+            self.assertIn('下一步',win.apply_button.text())
+            initial=win.plan['created']
+            win.apply_button.click()
+            prompt=win.choice_dialog
+            self.assertTrue(prompt.isVisible())
+            win.apply_button.click()
+            self.assertIs(prompt,win.choice_dialog)
+            prompt.allow_button.click()
+            self.assertTrue(win.plan['allow_rebuild'])
+            self.assertIn('允许冲突时重建',win.preview.toPlainText())
+            self.assertEqual(win.plan['created'],initial)
+            self.assertTrue(win.choice_button.isVisible())
+            self.assertFalse((self.data/'managed.json').exists())
+            apply.assert_not_called()
+            win.apply_button.click()
+            apply.assert_called_once()
+            self.assertTrue(apply.call_args.args[0]['allow_rebuild'])
+            fresh=self.app.route_dialog(self.report,dict(self.app.config))
+            self.assertIsNone(fresh.rebuild_choice)
+            self.assertFalse(fresh.plan['allow_rebuild'])
+
+    def test_rebuild_cancel_close_and_escape_preserve_preview(self):
+        self.report['net']['routes'].pop(1)
+        with patch.object(self.app,'apply_plan') as apply:
+            win=self.app.route_dialog(self.report,dict(self.app.config))
+            original=win.preview.toPlainText()
+            for cancel in (lambda d:d.cancel_button.click(),lambda d:d.close(),
+                           lambda d:QTest.keyClick(d,Qt.Key.Key_Escape)):
+                win.apply_button.click()
+                cancel(win.choice_dialog)
+                QAPP.processEvents()
+                self.assertIsNone(win.choice_dialog)
+                self.assertTrue(win.isVisible())
+                self.assertIsNone(win.rebuild_choice)
+                self.assertFalse(win.plan['allow_rebuild'])
+                self.assertEqual(win.preview.toPlainText(),original)
+                apply.assert_not_called()
+            win.reject()
+            self.assertFalse((self.data/'managed.json').exists())
+
+    def test_denied_rebuild_permits_direct_write_but_never_grants_rebuild(self):
+        self.report['net']['routes'].pop(1)
+        with patch.object(self.app,'apply_plan') as apply:
+            win=self.app.route_dialog(self.report,dict(self.app.config))
+            win.apply_button.click();win.choice_dialog.allow_button.click()
+            win.choice_button.click();win.choice_dialog.keep_button.click()
+            self.assertFalse(win.plan['allow_rebuild'])
+            self.assertIn('冲突时停止',win.preview.toPlainText())
+            self.assertTrue(win.apply_button.isEnabled())
+            apply.assert_not_called()
+            win.apply_button.click()
+            apply.assert_called_once()
+            self.assertTrue(apply.call_args.args[0]['adopt'])
+            self.assertFalse(apply.call_args.args[0]['allow_rebuild'])
+
+    def test_skip_popup_when_no_rebuildable_routes(self):
+        original=self.report['net']['routes']
+        for rows in ([],original,[original[1]],[dict(original[0],prefix='198.51.100.3/32')]):
+            self.report['net']['routes']=rows
+            with patch.object(self.app,'apply_plan') as apply:
+                win=self.app.route_dialog(self.report,dict(self.app.config))
+                self.assertTrue(win.choice_button.isHidden())
+                self.assertNotIn('下一步',win.apply_button.text())
+                win.apply_button.click()
+                apply.assert_called_once()
+                self.assertFalse(apply.call_args.args[0]['allow_rebuild'])
+
+    def test_popup_shows_only_eligible_store_and_target(self):
+        records=self.report['net']['routes'][::2]
+        self.report['net']['routes']=records
+        (self.data/'managed.json').write_text(json.dumps([records[1]]),encoding='utf-8')
         win=self.app.route_dialog(self.report,dict(self.app.config))
-        before=win.preview.toPlainText();win.adopt.setChecked(True)
-        self.assertNotEqual(before,win.preview.toPlainText());self.assertIn('接管现有路由：是',win.preview.toPlainText())
+        win.adopt.click()
+        win.apply_button.click()
+        listing=win.choice_dialog.findChild(QPlainTextEdit).toPlainText()
+        self.assertNotIn('203.0.113.10',listing)
+        self.assertIn('2001:db8::10/128',listing)
+        win.choice_dialog.allow_button.click()
+        self.assertTrue(win.plan['allow_rebuild'])
+        self.assertIn('未接管，冲突时保留',win.preview.toPlainText())
+
+    def test_scope_change_invalidates_rebuild_consent(self):
+        self.report['net']['routes'].pop(1)
+        win=self.app.route_dialog(self.report,dict(self.app.config))
+        win.apply_button.click();win.choice_dialog.allow_button.click()
+        win.adopt.click()
+        self.assertIsNone(win.rebuild_choice)
+        self.assertFalse(win.plan['allow_rebuild'])
+        self.assertNotIn('下一步',win.apply_button.text())
+        win.adopt.click();win.apply_button.click();win.choice_dialog.allow_button.click()
+        win.cleanup.click()
+        self.assertIsNone(win.rebuild_choice)
+        self.assertFalse(win.plan['allow_rebuild'])
+        self.assertIn('下一步',win.apply_button.text())
+
+    def test_metric_replacement_requires_explicit_rebuild_approval(self):
+        self.report['net']['routes'].pop(1)
+        self.report['net']['routes'][0]['metric']=20
+        with patch.object(self.app,'apply_plan') as apply:
+            win=self.app.route_dialog(self.report,dict(self.app.config))
+            win.adopt.click()
+            self.assertFalse(win.apply_button.isEnabled())
+            self.assertIn('勾选接管',win.preview.toPlainText())
+            win.adopt.click()
+            win.apply_button.click();win.choice_dialog.keep_button.click()
+            self.assertFalse(win.apply_button.isEnabled())
+            win.advance()
+            apply.assert_not_called()
+            win.choice_button.click();win.choice_dialog.allow_button.click()
+            self.assertTrue(win.apply_button.isEnabled())
+            win.apply_button.click()
+            self.assertTrue(apply.call_args.args[0]['allow_rebuild'])
 
     def test_backup_page_lists_only_local_json_without_restoring(self):
         folder=self.data/'backups';folder.mkdir();(folder/'sample.json').write_text('{}');(folder/'ignore.txt').write_text('x')
