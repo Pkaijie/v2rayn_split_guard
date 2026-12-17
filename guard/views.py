@@ -1,6 +1,6 @@
 """Four native Qt pages sharing a quiet teal theme."""
-from PySide6.QtCore import Qt,QSize
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import Qt,QSize,QUrl
+from PySide6.QtGui import QIcon,QDesktopServices
 from PySide6.QtWidgets import (QWidget,QFrame,QVBoxLayout,QHBoxLayout,QGridLayout,QFormLayout,
     QScrollArea,QStackedWidget,QComboBox,QCheckBox,QLineEdit,QSpinBox,QSizePolicy,QListWidget)
 from .common import VERSION
@@ -138,5 +138,44 @@ def settings(app):
     body.addWidget(label('自动读取运行配置中的监听端口，也可填写本机 SOCKS5 或混合端口。',12,MUTED))
     body.addLayout(fields);form.addWidget(pane);form.addStretch()
     app.settings_hint=label('已有配置可直接继续使用。',12,MUTED);layout.addWidget(app.settings_hint)
-    controls=QHBoxLayout();controls.addWidget(button('关于与组件许可',app.about));controls.addStretch();controls.addWidget(button('放弃修改',app.reset_settings))
+    controls = QHBoxLayout()
+    controls.addWidget(button('关于与组件许可', app.about))
+    app.update_button = button('检查更新', app.check_updates)
+    app.update_button.setToolTip(f'当前版本 v{VERSION}。点击后查询 GitHub 正式版，不会自动下载安装。')
+    controls.addWidget(app.update_button)
+    controls.addStretch()
+    controls.addWidget(button('放弃修改', app.reset_settings))
     app.save_settings_button=button('保存设置',app.save_settings,True);controls.addWidget(app.save_settings_button);layout.addLayout(controls)
+
+
+def update_dialog(app, result):
+    win = dialog(app, '检查更新', 480, 290)
+    layout = QVBoxLayout(win)
+    layout.setContentsMargins(24, 20, 24, 20)
+    layout.setSpacing(14)
+    layout.addWidget(label(result.title, 22, GREEN if result.tag else AMBER, True))
+    pane, body = card()
+    columns = QGridLayout()
+    columns.setHorizontalSpacing(24)
+    for i, (name, value) in enumerate((('当前版本', f'v{VERSION}'),
+                                       ('最新正式版', result.tag or '未获取'))):
+        columns.setColumnStretch(i, 1)
+        columns.addWidget(label(name, 12, MUTED), 0, i)
+        columns.addWidget(label(value, 18, bold=True), 1, i)
+    body.addLayout(columns)
+    layout.addWidget(pane)
+    message = label(result.message, 14)
+    layout.addWidget(message, 1)
+
+    def open_release():
+        if not QDesktopServices.openUrl(QUrl(result.url)):
+            message.setText('未能打开浏览器，请复制以下地址访问。\n' + result.url)
+
+    footer = QHBoxLayout()
+    footer.addStretch()
+    footer.addWidget(button('关闭', win.reject))
+    link = button('查看 GitHub 发布页', open_release, True)
+    link.setToolTip(result.url)
+    footer.addWidget(link)
+    layout.addLayout(footer)
+    return win

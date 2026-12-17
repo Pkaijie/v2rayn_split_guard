@@ -11,7 +11,7 @@ import subprocess
 import threading
 import time
 
-VERSION = '3.2.1'
+VERSION = '3.2.2'
 DEFAULT_PROXY_PORT = 10808
 DATA = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'V2rayNSplitGuard'
 DEFAULTS = dict(runtime='', gui='',

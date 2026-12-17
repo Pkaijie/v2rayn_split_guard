@@ -22,7 +22,8 @@ from .close_prompt import ClosePrompt,CLOSE_CHOICES
 from .progress import OperationDialog,OperationToken
 from .common import OperationCancelled
 from .theme import *
-from .views import build
+from .views import build, update_dialog
+from .updates import check_for_updates, UpdateResult
 
 
 def fingerprint(report):
@@ -93,7 +94,8 @@ class Application(QMainWindow):
 
     def _set_busy(self,busy):
         for control in (self.check_button,self.repair_button,self.proxy_button,self.gateway_button,
-                        self.apply_input_button,self.restore_button,self.save_settings_button):control.setEnabled(not busy)
+                        self.apply_input_button,self.restore_button,self.save_settings_button,
+                        self.update_button):control.setEnabled(not busy)
 
     @Slot(object)
     def _task_result(self,result):self._job_result=result
@@ -112,11 +114,17 @@ class Application(QMainWindow):
         if self._operation is not None:self._operation.finish();self._operation=None
         self.busy=False;self._set_busy(False)
         if self.closing:self.finish_quit();return
+        # A cancel click can arrive after curl exits but before Qt delivers its result.
+        if self._job_callback == self.show_update_result and thread.token.is_set():
+            self.status.setText('已取消检查更新。')
+            return
         result=self._job_result
         if result and result['ok']:
             try:
                 self._job_callback(result['result'])
-                if not self.busy and not self.closing:self.status.setText('已更新 · '+timestamp())
+                if not self.busy and not self.closing:
+                    summary = result['result'].title if isinstance(result['result'], UpdateResult) else '已更新'
+                    self.status.setText(summary + ' · ' + timestamp())
             except Exception as error:
                 self.log.exception('处理检查结果失败');self.status.setText('处理结果失败：'+str(error)[:180])
         elif result and result.get('cancelled'):
@@ -370,6 +378,13 @@ class Application(QMainWindow):
         if runtime_changed:
             self.combo.clear()
         self.invalidate('设置已变化');self.do_check()
+
+    def check_updates(self):
+        return self.task('检查更新', check_for_updates, self.show_update_result,
+                         operation=True, cancellable=True)
+
+    def show_update_result(self, result):
+        self.track_dialog(update_dialog(self, result))
 
     def about(self):
         from PySide6.QtCore import qVersion

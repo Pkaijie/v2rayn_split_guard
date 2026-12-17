@@ -5,7 +5,7 @@ import tempfile
 import time
 from unittest.mock import patch
 from PySide6.QtCore import Qt,QTimer,qInstallMessageHandler,qVersion
-from PySide6.QtWidgets import QApplication,QDialog,QPushButton,QSystemTrayIcon,QStyle
+from PySide6.QtWidgets import QApplication,QDialog,QLabel,QPushButton,QSystemTrayIcon,QStyle
 from .theme import configure_application
 from .ui import Application
 from .samples import report_fixture
@@ -49,6 +49,22 @@ def smoke(*,real_tray=False,preview=False):
             assert menu.view().viewport().rect().contains(last), '关闭方式弹层裁切选项'
             menu.hidePopup()
             passed.append('四个独立页面、顶部关闭设置和侧栏导航')
+            with patch('guard.updates.run', return_value='{"tag_name":"v99.0.0","draft":false,"prerelease":false}\n200') as request:
+                assert window.update_button.isVisible() and window.update_button.isEnabled()
+                window.update_button.click()
+                assert not window.update_button.isEnabled()
+                pump(app, lambda: not window.busy)
+                request.assert_called_once()
+                update = window._dialogs[-1]
+                assert update.isVisible() and update.windowTitle() == '检查更新'
+                assert any(item.text() == '发现新版本' for item in update.findChildren(QLabel))
+                link = next(b for b in update.findChildren(QPushButton) if b.text() == '查看 GitHub 发布页')
+                assert update.rect().contains(link.geometry()) and link.isVisible()
+                assert update.width() <= window.screen().availableGeometry().width()
+                assert update.height() <= window.screen().availableGeometry().height()
+                update.reject()
+                app.processEvents()
+            passed.append('手动检查更新、版本对比和发布页入口（模拟 GitHub 响应）')
             initial=window.config['runtime'];detected=str(data/'示例配置.json')
             with patch('guard.config_picker.discover_runtime',return_value=dict(candidates=[dict(path=detected,source='示例核心',pid=123)],automatic=detected,notes=[],cancelled=False)):
                 window.runtime_picker.detect();pump(app,lambda:not window.busy)

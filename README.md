@@ -1,4 +1,4 @@
-# v2rayN 分流助手 3.2.1 / v2rayN Split Guard 3.2.1
+# v2rayN 分流助手 3.2.2 / v2rayN Split Guard 3.2.2
 
 [中文](#chinese) | [English](#english)
 
@@ -16,7 +16,11 @@
 
 目标系统为 Windows 10/11 64 位。诊断使用系统自带 Windows PowerShell / NetTCPIP、netsh 和 curl.exe。代理客户端、节点和订阅由使用者自行准备。系统组件缺失或受策略限制时，相应检查可能不可用。
 
-分发包为 `release/V2rayNSplitGuard-3.2.1-windows-x64.zip`，包含 EXE、说明、验证记录、第三方许可及 Qt/PySide6 对应源代码。分享时请保留完整分发资料。
+分发包为 `release/V2rayNSplitGuard-3.2.2-windows-x64.zip`，包含 EXE、说明、验证记录、第三方许可及 Qt/PySide6 对应源代码。分享时请保留完整分发资料。
+
+3.2.2 新增 **高级设置 → 检查更新**。点击后通过系统 curl 查询 [GitHub 最新正式版](https://github.com/Pkaijie/v2rayn_split_guard/releases/latest)，与本机版本比较。可取消查询，也可点击“查看 GitHub 发布页”在浏览器中阅读说明、手动下载。查询失败时会显示原因。
+
+仅在手动检查时查询更新。请求不附带本机版本、节点、配置、路由或日志。GitHub 会收到常规 HTTPS 请求信息，包括访问来源 IP。工具不会自动下载、安装或替换程序。
 
 3.2.1 修复已有活动路由时补写持久记录可能报“对象已存在”的问题。遇到重复对象会重新核验两个存储。预览默认勾选接管，冲突重建改为后续弹窗单独授权。
 
@@ -130,7 +134,11 @@ The target platform is Windows 10/11 x64. Diagnostics use the system's Windows P
 
 This Git repository contains source code. The `dist/`, `release/`, and `artifacts/` directories below refer to local build outputs and are not included in Git.
 
-The distribution archive is `release/V2rayNSplitGuard-3.2.1-windows-x64.zip`. It contains the EXE, instructions, validation record, third-party notices, and corresponding Qt/PySide6 sources. Keep the `sources/` and `licenses/` materials when redistributing the package.
+The distribution archive is `release/V2rayNSplitGuard-3.2.2-windows-x64.zip`. It contains the EXE, instructions, validation record, third-party notices, and corresponding Qt/PySide6 sources. Keep the `sources/` and `licenses/` materials when redistributing the package.
+
+Version 3.2.2 adds **Advanced settings → Check for updates** (高级设置 → 检查更新). The system curl client checks the [latest stable GitHub release](https://github.com/Pkaijie/v2rayn_split_guard/releases/latest) and compares versions locally. You can cancel the check or open the release page in your browser to read the notes and download the build. Failed checks display a reason.
+
+Update checks run only on request. The request excludes the installed version, proxy endpoints, settings, routes, and logs. GitHub receives ordinary HTTPS request metadata, including the source IP address. The app never downloads, installs, or replaces builds automatically.
 
 Version 3.2.1 handles duplicate-object errors when an active route already exists. It rechecks both stores before deciding whether a rebuild is needed. Adoption is preselected in the preview. A separate dialog asks for one-time permission to rebuild conflicting active routes.
 
